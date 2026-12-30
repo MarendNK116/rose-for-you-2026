@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Роза для тебя</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{background:radial-gradient(ellipse at 50% 44%,#260d24 0%,#100917 45%,#05050b 80%);color:#ffd9e8;font-family:system-ui,sans-serif}
+main{width:100%;height:100%;display:grid;place-items:center}
+canvas{display:block;width:min(100vw,100vh);height:min(100vw,100vh);max-width:100%;touch-action:manipulation}
+button{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));right:18px;border:1px solid #ff9fca44;background:#170e1dbb;color:#ffc5df;border-radius:30px;padding:10px 17px;font:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid #ffb6d6}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+</style>
+</head>
+<body>
+<main><h1 class="sr">Я тебя люблю, Рамиля</h1><canvas id="rose" role="img" aria-label="Роза с надписью «Я тебя люблю, Рамиля»"></canvas></main>
+<button id="again" type="button">↻ Повторить</button>
+<script>
+const canvas=document.getElementById("rose"),ctx=canvas.getContext("2d");
+const N=800, reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let start=performance.now(), paused=reduce;
+function resize(){
+  const d=Math.min(devicePixelRatio||1,2),size=Math.round(canvas.getBoundingClientRect().width*d);
+  if(size){canvas.width=size;canvas.height=size;}
+}
+new ResizeObserver(resize).observe(canvas);resize();
+const clamp=x=>Math.max(0,Math.min(1,x));
+const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
+const noise=(x,y,k)=>{let n=Math.imul(x+137*k,374761393)^Math.imul(y+71*k,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296};
+function petal(cx,cy,r,angle,count,k){
+  const c=Math.cos(angle),s=Math.sin(angle),w=Math.tan(Math.PI/count)*1.12;
+  const pt=(x,y)=>[cx+r*(x*c-y*w*s),cy+r*(x*s+y*w*c)*.86];
+  const path=new Path2D();
+  const m=pt(.14,.16);path.moveTo(...m);
+  const curve=(a,b,d)=>path.bezierCurveTo(...pt(...a),...pt(...b),...pt(...d));
+  curve([.31,-.18],[.64,-1.19],[.89,-.88]);
+  curve([1.13,-.65],[1.10,.36],[.89,.82]);
+  curve([.67,1.12],[.39,.66],[.14,.16]);path.closePath();
+  const tip=pt(1,0),base=pt(.18,.1);
+  const g=ctx.createLinearGradient(...base,...tip);
+  g.addColorStop(0,"#230c20");g.addColorStop(.52,"#781642");g.addColorStop(.85,"#bd3269");g.addColorStop(1,"#ec719a");
+  ctx.fillStyle=g;ctx.fill(path);
+  ctx.save();ctx.clip(path);
+  const step=7;
+  ctx.font="8px Consolas, monospace";ctx.textAlign="center";ctx.textBaseline="middle";
+  for(let y=Math.max(0,Math.floor((cy-r*.95)/step)*step);y<cy+r*.95;y+=step){
+    for(let x=Math.max(0,Math.floor((cx-r*1.35)/step)*step);x<cx+r*1.35;x+=step){
+      const z=noise(x,y,k),dx=(x-cx)/r,dy=(y-cy)/(.86*r);
+      const along=dx*c+dy*s;
+      const shine=clamp(.17+.46*along+.20*z+.17*Math.cos(angle+1));
+      ctx.fillStyle="rgba(255,215,230,"+(.18+shine*.62)+")";
+      const glyph="·:;+=*#"[Math.min(6,Math.floor(shine*7))];
+      ctx.fillText(glyph,x,y);
+    }
+  }
+  ctx.restore();
+  ctx.lineWidth=2.3;ctx.strokeStyle="#2a0a23";ctx.stroke(path);
+  ctx.save();ctx.shadowColor="#ff5899";ctx.shadowBlur=9;
+  ctx.lineWidth=.85;ctx.strokeStyle="#ff94bcaa";ctx.stroke(path);ctx.restore();
+}
+function arcText(text,cx,cy,r,span,size){
+  ctx.save();ctx.font="600 "+size+"px system-ui, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+  const chars=Array.from(text), widths=chars.map(ch=>ctx.measureText(ch).width);
+  const total=widths.reduce((a,b)=>a+b,0),scale=span/total;
+  let a=-Math.PI/2-span/2;
+  ctx.fillStyle="#fff0f6";ctx.shadowColor="#ff4d9e";ctx.shadowBlur=13;
+  chars.forEach((ch,i)=>{
+    const da=widths[i]*scale,mid=a+da/2;
+    ctx.save();ctx.translate(cx+r*Math.cos(mid),cy+r*Math.sin(mid));ctx.rotate(mid+Math.PI/2);
+    ctx.fillText(ch,0,0);ctx.restore();a+=da;
+  });ctx.restore();
+}
+function draw(now){
+  const t=paused?5:((now-start)/1000)%12;
+  const bloom=.12+.88*ease(t/3.5);
+  const pulse=1+.009*Math.sin(t*2);
+  const cx=400,cy=403;
+  ctx.setTransform(canvas.width/N,0,0,canvas.height/N,0,0);
+  ctx.clearRect(0,0,N,N);
+  const halo=ctx.createRadialGradient(cx,cy,30,cx,cy,350);
+  halo.addColorStop(0,"#f548891f");halo.addColorStop(1,"#f5488900");
+  ctx.fillStyle=halo;ctx.fillRect(0,0,N,N);
+  for(let i=0;i<95;i++){
+    const x=noise(i,5,1)*N,y=noise(i,9,2)*N;
+    const a=.12+.22*(.5+.5*Math.sin(t*1.5+i*2));
+    ctx.fillStyle="rgba(255,151,195,"+a+")";ctx.beginPath();ctx.arc(x,y,.6+noise(i,8,3)*1.2,0,Math.PI*2);ctx.fill();
+  }
+  const layers=[[7,310],[7,251],[6,195],[5,143],[4,98],[3,53]];
+  layers.forEach(([count,rad],layer)=>{
+    for(let j=0;j<count;j++){
+      const angle=j*2*Math.PI/count+layer*2.399+.035*Math.sin(t*.8)+(1-bloom)*.55;
+      petal(cx,cy,rad*bloom*pulse,angle,count,layer*19+j);
+    }
+  });
+  const reveal=ease((t-1.6)/1.8);
+  if(reveal>0){
+    ctx.save();ctx.globalAlpha=reveal;
+    const bed=ctx.createRadialGradient(cx,cy,10,cx,cy,118);
+    bed.addColorStop(0,"#210b20e8");bed.addColorStop(.72,"#310d25cc");bed.addColorStop(1,"#310d2500");
+    ctx.fillStyle=bed;ctx.beginPath();ctx.ellipse(cx,cy,126,101,0,0,Math.PI*2);ctx.fill();
+    arcText("Я ТЕБЯ",cx,cy+18,88,1.85,24);
+    arcText("ЛЮБЛЮ",cx,cy+36,75,1.95,25);
+    ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="600 29px system-ui, sans-serif";
+    ctx.fillStyle="#ffe1ee";ctx.shadowColor="#ff4d9e";ctx.shadowBlur=14;ctx.fillText("Рамиля",cx,cy+23);
+    ctx.restore();
+  }
+  requestAnimationFrame(draw);
+}
+document.getElementById("again").onclick=()=>{start=performance.now();paused=false};
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
